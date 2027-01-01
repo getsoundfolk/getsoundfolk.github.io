@@ -184,8 +184,15 @@ const PACKAGE = {
     label: 'for Linux',
     file: '.deb',
     install: 'Open the file to install it, or: ',
+    command: (asset) => `sudo apt install ./${asset?.name ?? 'Soundfolk_*_amd64.deb'}`,
   },
-  exe: { anchor: 'windows', label: 'for Windows', file: 'installer', install: null },
+  exe: {
+    anchor: 'windows',
+    label: 'for Windows',
+    file: 'installer',
+    install: 'Or from a terminal: ',
+    command: () => 'winget install Soundfolk.Soundfolk',
+  },
   dmg: { anchor: 'macos', label: 'for macOS', file: 'disk image', install: null },
 };
 
@@ -248,14 +255,10 @@ export async function setUpGet() {
         release ? `Download Soundfolk ${release.version} (${wanted.file})` : `Download Soundfolk`,
       ),
     ),
-    wanted.install
-      ? el(
-          'p',
-          { class: 'muted small' },
-          wanted.install,
-          el('code', {}, `sudo apt install ./${asset?.name ?? 'Soundfolk_*_amd64.deb'}`),
-        )
-      : null,
+    // Nothing rather than null, which replaceChildren() would write as text.
+    ...(wanted.install
+      ? [el('p', { class: 'muted small' }, wanted.install, el('code', {}, wanted.command(asset)))]
+      : []),
     el(
       'p',
       { class: 'muted small' },
