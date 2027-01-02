@@ -57,6 +57,7 @@ LIST_LANGS = {"fera-radios": "fr", "fr-community-radios": "fr", "radio-france": 
 # The packages of a release, by the end of their file name.
 PACKAGES = {
     "deb": "_amd64.deb",
+    "rpm": ".x86_64.rpm",
     "appimage": "_amd64.AppImage",
     "exe": "_x64-setup.exe",
     "dmg": "_universal.dmg",
@@ -327,6 +328,25 @@ def home(lists: list[dict], release: dict | None) -> str:
     )
 
 
+# Shown once the latest release has the .rpm: the releases up to 0.3.2 have none.
+RPM_CARD = Template("""\
+        <article class="card platform" id="rpm">
+          <h2>Fedora, openSUSE</h2>
+          <p class="muted">Fedora, openSUSE Tumbleweed and Leap 16.</p>
+          <div class="actions">
+            <a class="button primary" href="$url">Download the .rpm</a>
+          </div>
+          <p class="small">On Fedora, then on openSUSE:</p>
+          <pre><code>sudo dnf install ./$name
+sudo zypper install --allow-unsigned-rpm ./$name</code></pre>
+          <p class="small muted">
+            It does not update itself yet: install the next version the same way.
+          </p>
+        </article>
+
+""")
+
+
 def download_page(release: dict | None) -> str:
     release = release or {}
     values = {"release_url": release.get("url", RELEASES)}
@@ -334,6 +354,8 @@ def download_page(release: dict | None) -> str:
         asset = release.get(kind) or {"name": f"Soundfolk_*{ending}", "url": RELEASES}
         values[f"{kind}_url"] = e(asset["url"])
         values[f"{kind}_name"] = e(asset["name"])
+    rpm = release.get("rpm")
+    values["rpm_card"] = RPM_CARD.substitute(url=e(rpm["url"]), name=e(rpm["name"])) if rpm else ""
     version = release.get("version")
     values["version_line"] = f"Version {e(version)}." if version else ""
     return page(
