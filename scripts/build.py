@@ -10,6 +10,9 @@
   lists-seen.txt, which this script updates.
 * The preview images, drawn like the app's default art (Waves.svelte).
 * release.json: the latest app release, for the pages' Get Soundfolk.
+* sitemap.xml and robots.txt, for search engines: the pages with a text of their own. The pages
+  that only show what a link carries (/s/, /l/), the removed lists and the 404 ask not to be
+  indexed.
 
 Needs Python 3.10+ and Pillow. `--offline` builds without the network (no lists, no release).
 """
@@ -49,6 +52,8 @@ USER_AGENT = "SoundfolkSite/1 (+https://github.com/getsoundfolk/getsoundfolk.git
 LIST_ID = re.compile(r"^[a-z0-9-]{1,64}$")
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 TAGLINE = "Web radios from around the world, in a free app for Linux, Windows and macOS."
+# The published lists whose title and description are not in English: lists.json does not say.
+LIST_LANGS = {"fera-radios": "fr", "fr-community-radios": "fr", "radio-france": "fr"}
 # The packages of a release, by the end of their file name.
 PACKAGES = {
     "deb": "_amd64.deb",
@@ -58,6 +63,12 @@ PACKAGES = {
 }
 
 e = html.escape
+
+
+def lang_attr(list_id: str | None) -> str:
+    """The `lang` attribute of a list's own texts, when they are not in the page's language."""
+    lang = LIST_LANGS.get(list_id or "")
+    return f' lang="{lang}"' if lang else ""
 
 
 # ── Network ──────────────────────────────────────────────────────────────────
@@ -198,7 +209,11 @@ def page(
     canonical: str | None = None,
     body_attrs: str = "",
     wide: bool = False,
+    indexed: bool = True,
+    data: dict | None = None,
 ) -> str:
+    """`indexed`: False asks search engines to leave the page out. `data`: the page's structured
+    data (JSON-LD)."""
     if wide:
         body_attrs += ' class="wide"'
     return BASE.substitute(
@@ -207,10 +222,40 @@ def page(
         description=e(description),
         og_image=e(og_image),
         canonical=f'<link rel="canonical" href="{e(canonical)}" />' if canonical else "",
+        robots="" if indexed else '<meta name="robots" content="noindex" />',
+        data=structured_data(data) if data else "",
         script=f'<script type="module" src="/assets/{script}"></script>' if script else "",
         body_attrs=body_attrs,
         main=main,
     )
+
+
+def structured_data(data: dict) -> str:
+    # `<` escaped: no text can close the element.
+    text = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
+    return f'<script type="application/ld+json">{text}</script>'
+
+
+def app_data(release: dict | None, description: str) -> dict:
+    """The site and the app, as schema.org describes them. No rating: there is none."""
+    app = {
+        "@type": "SoftwareApplication",
+        "name": "Soundfolk",
+        "description": description,
+        "url": f"{SITE}/",
+        "image": f"{SITE}/assets/preview.png",
+        "screenshot": f"{SITE}/assets/shots/player-light.webp",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Linux, Windows, macOS",
+        "downloadUrl": f"{SITE}/download/",
+        "license": "https://www.mozilla.org/MPL/2.0/",
+        "sameAs": f"https://github.com/{APP_REPO}",
+        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+    }
+    if release and release.get("version"):
+        app["softwareVersion"] = release["version"]
+    site = {"@type": "WebSite", "name": "Soundfolk", "url": f"{SITE}/"}
+    return {"@context": "https://schema.org", "@graph": [site, app]}
 
 
 PAGES = ROOT / "templates" / "pages"
@@ -234,10 +279,10 @@ def shot(name: str, alt: str, kind: str = "shot") -> str:
         </picture>"""
 
 
-def home(lists: list[dict]) -> str:
+def home(lists: list[dict], release: dict | None) -> str:
     items = "\n".join(
-        f'          <li><span class="name"><a href="/l/{e(l["id"])}/">{e(l["title"])}</a></span>'
-        f'<span class="sub">{e(l.get("description", ""))}</span></li>'
+        f'          <li><span class="name"><a href="/l/{e(l["id"])}/"{lang_attr(l["id"])}>{e(l["title"])}</a></span>'
+        f'<span class="sub"{lang_attr(l["id"])}>{e(l.get("description", ""))}</span></li>'
         for l in lists
     )
     lists_section = (
@@ -266,14 +311,18 @@ def home(lists: list[dict]) -> str:
         shot_history=shot("history", "The listening history, by day, with liked tracks"),
         lists=lists_section,
     ).replace(' loading="lazy"', "", 1)  # the first screenshot is above the fold
+    description = (
+        "A free internet radio player for Linux, Windows and macOS. Find and play any web radio, "
+        "know what’s playing, keep track of what you heard."
+    )
     return page(
-        title="Soundfolk · Find and play any web radio",
+        title="Soundfolk · Internet radio player for Linux, Windows and macOS",
         main=main,
         script="home.js",
         og_title="Soundfolk",
-        description="Find and play any web radio. Know what’s playing, keep track of what you "
-        "heard. Free, for Linux, Windows and macOS.",
+        description=description,
         canonical=f"{SITE}/",
+        data=app_data(release, description),
         wide=True,
     )
 
@@ -288,10 +337,11 @@ def download_page(release: dict | None) -> str:
     version = release.get("version")
     values["version_line"] = f"Version {e(version)}." if version else ""
     return page(
-        title="Download · Soundfolk",
+        title="Download Soundfolk for Linux, Windows and macOS",
         main=from_template("download", **values),
         script=None,
-        description="Soundfolk for Debian, Ubuntu and other Linux distributions, Windows and macOS.",
+        description="Download the free internet radio player: .deb for Debian, Ubuntu and Linux Mint, "
+        "AppImage for other Linux distributions, Windows and macOS.",
         canonical=f"{SITE}/download/",
         wide=True,
     )
@@ -299,7 +349,7 @@ def download_page(release: dict | None) -> str:
 
 def privacy_page() -> str:
     return page(
-        title="Privacy · Soundfolk",
+        title="Privacy: what Soundfolk sends, and how to turn it off",
         main=from_template("privacy"),
         script=None,
         description="Everything Soundfolk sends, to whom, and how to turn it off.",
@@ -310,7 +360,7 @@ def privacy_page() -> str:
 
 def contribute_page() -> str:
     return page(
-        title="Contribute · Soundfolk",
+        title="Contribute to Soundfolk: station titles, lists, code",
         main=from_template("contribute"),
         script=None,
         description="Give titles to a station, add donation links, put together a list, or code.",
@@ -334,11 +384,19 @@ def station_page() -> str:
         main=main,
         script="station.js",
         description="Web radios from around the world. Listen right away, or open it in Soundfolk.",
+        indexed=False,
     )
 
 
 def list_main(
-    *, kicker: str, title: str, description: str, meta_html: str, rows: str, missing: str
+    *,
+    kicker: str,
+    title: str,
+    description: str,
+    meta_html: str,
+    rows: str,
+    missing: str,
+    lang: str = "",
 ) -> str:
     def shown(text: str) -> str:
         return "" if text else " hidden"
@@ -346,8 +404,8 @@ def list_main(
     return f"""\
       <section class="card" aria-labelledby="title">
         <p class="kicker" id="kicker">{e(kicker)}</p>
-        <h1 id="title">{e(title)}</h1>
-        <p class="description" id="description"{shown(description)}>{e(description)}</p>
+        <h1 id="title"{lang}>{e(title)}</h1>
+        <p class="description" id="description"{lang}{shown(description)}>{e(description)}</p>
         <p class="meta" id="meta"{shown(meta_html)}>{meta_html}</p>
         <p class="note" id="note" hidden></p>
 {ACTIONS.format(listen="")}
@@ -368,6 +426,7 @@ def list_link_page() -> str:
         main=main,
         script="list.js",
         description="Web radios from around the world. Listen right away, or open it in Soundfolk.",
+        indexed=False,
     )
 
 
@@ -417,6 +476,7 @@ def published_list_page(lst: dict, stations: dict[str, dict]) -> str:
         meta_html=curators_html(lst.get("curators", [])),
         rows="\n".join(rows),
         missing=missing_text,
+        lang=lang_attr(lst["id"]),
     )
     return page(
         title=f"{lst['title']} · Soundfolk",
@@ -430,7 +490,7 @@ def published_list_page(lst: dict, stations: dict[str, dict]) -> str:
     )
 
 
-def removed_list_page(list_id: str) -> str:
+def removed_list_page() -> str:
     main = f"""\
       <section class="card" aria-labelledby="title">
         <p class="kicker">List</p>
@@ -442,7 +502,7 @@ def removed_list_page(list_id: str) -> str:
         title="List no longer published · Soundfolk",
         main=main,
         script="home.js",
-        canonical=f"{SITE}/l/{list_id}/",
+        indexed=False,
     )
 
 
@@ -453,7 +513,9 @@ def not_found_page() -> str:
         <p class="meta">This address is not on the site. <a href="/">Soundfolk’s home</a>.</p>
       </section>
 {GET}"""
-    return page(title="Page not found · Soundfolk", main=main, script="notfound.js")
+    return page(
+        title="Page not found · Soundfolk", main=main, script="notfound.js", indexed=False
+    )
 
 
 # ── Images ───────────────────────────────────────────────────────────────────
@@ -566,6 +628,16 @@ def write(out: Path, relative: str, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
+def sitemap(lists: list[dict]) -> str:
+    """The pages to index. No dates: every daily build writes them all again."""
+    paths = ["", "download/", "privacy/", "contribute/", *(f"l/{lst['id']}/" for lst in lists)]
+    urls = "".join(f"  <url><loc>{e(f'{SITE}/{path}')}</loc></url>\n" for path in paths)
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n'
+    )
+
+
 def read_lists(source: str) -> list[dict]:
     data = (
         get_json(source) if source.startswith("https://") else json.loads(Path(source).read_text())
@@ -632,13 +704,15 @@ def main() -> None:
         if release:
             write(out, "release.json", json.dumps(release, indent=1) + "\n")
 
-    write(out, "index.html", home(lists))
+    write(out, "index.html", home(lists, release))
     write(out, "download/index.html", download_page(release))
     write(out, "privacy/index.html", privacy_page())
     write(out, "contribute/index.html", contribute_page())
     write(out, "s/index.html", station_page())
     write(out, "l/index.html", list_link_page())
     write(out, "404.html", not_found_page())
+    write(out, "sitemap.xml", sitemap(lists))
+    write(out, "robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n")
     preview(
         out / "assets" / "preview.png",
         "Web radios from around the world",
@@ -678,7 +752,7 @@ def main() -> None:
     seen = read_seen(args.seen) if not args.offline else set()
     current = {lst["id"] for lst in lists}
     for list_id in sorted(seen - current):
-        write(out, f"l/{list_id}/index.html", removed_list_page(list_id))
+        write(out, f"l/{list_id}/index.html", removed_list_page())
         print(f"list {list_id}: no longer published")
     # Published with the site, read back by the next build: no commit on main (§6.5).
     write(out, "lists-seen.txt", "".join(f"{i}\n" for i in sorted(seen | current)))
