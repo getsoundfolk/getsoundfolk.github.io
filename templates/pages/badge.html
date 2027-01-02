@@ -1,0 +1,86 @@
+      <section class="page-head" aria-labelledby="title">
+        <h1 id="title">A badge for your station’s website</h1>
+        <p class="lead">
+          Soundfolk is a free web radio app for Linux, Windows and macOS, without ads or tracking.
+          This badge takes your visitors to your station’s page here, where they can often
+          listen right away, then open your station in the app.
+        </p>
+        <p>
+          <img
+            src="/assets/badges/listen-light-en.svg"
+            alt="Listen with Soundfolk"
+            width="242"
+            height="48"
+          />
+        </p>
+        <p><a href="/badge/fr/" lang="fr" hreflang="fr">En français</a></p>
+      </section>
+
+      <section class="card prose" aria-labelledby="find-title">
+        <h2 id="find-title">1. Find your station</h2>
+        <form class="search" id="search" role="search">
+          <input
+            id="name"
+            type="search"
+            aria-label="Your station’s name"
+            placeholder="Your station’s name"
+            autocomplete="off"
+          />
+          <button class="button primary" type="submit">Search</button>
+        </form>
+        <p class="muted small">
+          The name is searched in <a href="https://www.radio-browser.info">Radio-Browser</a>, the
+          open catalog Soundfolk uses.
+        </p>
+        <p id="status" role="status"></p>
+        <ul class="stations" id="results"></ul>
+        <p class="small">
+          Your station isn’t there?
+          <a href="https://www.radio-browser.info/add">Add it to Radio-Browser</a>, with its logo
+          and its website: it then shows in every app that uses the catalog.
+        </p>
+      </section>
+
+      <section class="card prose" id="make" aria-labelledby="make-title" hidden>
+        <h2 id="make-title" tabindex="-1">2. Your badge for <span id="station"></span></h2>
+        <form class="options" id="options">
+          <fieldset>
+            <legend>Language</legend>
+            <label><input type="radio" name="lang" value="en" checked />English</label>
+            <label><input type="radio" name="lang" value="fr" />Français</label>
+          </fieldset>
+          <fieldset>
+            <legend>For a page that is</legend>
+            <label><input type="radio" name="theme" value="light" checked />light</label>
+            <label><input type="radio" name="theme" value="dark" />dark</label>
+          </fieldset>
+          <fieldset>
+            <legend>Height</legend>
+            <label><input type="radio" name="size" value="48" checked />48 px</label>
+            <label><input type="radio" name="size" value="32" />32 px</label>
+          </fieldset>
+        </form>
+        <div class="badge-preview" id="preview"></div>
+        <p class="muted small">Click the badge to see where it takes your visitors.</p>
+        <h3>3. Paste this HTML in your site</h3>
+        <pre class="wrap"><code id="html"></code></pre>
+        <div class="actions">
+          <button class="button primary copy-html" id="copy" type="button">Copy the HTML</button>
+        </div>
+        <p class="muted small">
+          A link and an image, no script and no cookie. The image comes from this site, hosted by
+          GitHub; you can also copy it to yours.
+        </p>
+      </section>
+
+      <section class="card prose" aria-labelledby="donate-title">
+        <h2 id="donate-title">Your station lives on donations?</h2>
+        <p>
+          Soundfolk shows a donation link in its player.
+          <a
+            href="https://github.com/getsoundfolk/soundfolk-stations/issues/new?template=donation.yml"
+            >Add yours</a
+          >
+          (needs a GitHub account).
+        </p>
+      </section>

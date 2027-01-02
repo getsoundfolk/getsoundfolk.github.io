@@ -16,6 +16,7 @@ import {
   stop,
   stationsByUuid,
 } from './page.js';
+import { t, translatePage } from './texts.js';
 
 function domain(url) {
   try {
@@ -25,11 +26,17 @@ function domain(url) {
   }
 }
 
+/** Why the link cannot be read: in detail in English, in one line in the other languages. */
+function linkProblem(error) {
+  if (!(error instanceof LinkError)) return t().incomplete;
+  return document.documentElement.lang === 'en' ? error.message : t()[error.reason];
+}
+
 async function show() {
   // A new link in the same page (hashchange): nothing of the last one stays.
   $('open').hidden = false;
   $('hint').hidden = true;
-  document.title = 'A station on Soundfolk';
+  document.title = t().pageTitle;
   setText($('meta'), '');
   stop();
   $('listen').replaceChildren();
@@ -37,15 +44,14 @@ async function show() {
   try {
     link = readFragment('s', location.hash);
   } catch (error) {
-    $('kicker').textContent = 'Soundfolk link';
-    $('title').textContent =
-      error instanceof LinkError ? error.message : 'This link cannot be read.';
+    $('kicker').textContent = t().link;
+    $('title').textContent = linkProblem(error);
     $('open').hidden = true;
     return;
   }
   if (!link) {
-    $('kicker').textContent = 'Soundfolk link';
-    $('title').textContent = 'This link is incomplete.';
+    $('kicker').textContent = t().link;
+    $('title').textContent = t().incomplete;
     $('open').hidden = true;
     return;
   }
@@ -53,27 +59,27 @@ async function show() {
   const item = link.item;
 
   if (item.kind === 'personal_station') {
-    $('kicker').textContent = 'Station';
+    $('kicker').textContent = t().station;
     $('title').textContent = item.name;
     document.title = `${item.name} · Soundfolk`;
-    setText($('meta'), `Stream from ${domain(item.url)} · added by hand, not in the catalog`);
+    setText($('meta'), t().personal(domain(item.url)));
     $('listen').replaceChildren(appOnly());
     return;
   }
 
-  $('kicker').textContent = 'Station';
-  $('title').textContent = 'Loading…';
+  $('kicker').textContent = t().station;
+  $('title').textContent = t().loading;
   let station;
   try {
     [station] = await stationsByUuid([item.id]);
   } catch {
-    $('title').textContent = 'A Soundfolk station';
-    setText($('meta'), 'Radio-Browser, the catalog of stations, does not answer right now.');
+    $('title').textContent = t().unnamed;
+    setText($('meta'), t().down);
     return;
   }
   if (!station) {
-    $('title').textContent = 'Station not found';
-    setText($('meta'), 'This station is no longer in the catalog.');
+    $('title').textContent = t().notFound;
+    setText($('meta'), t().gone);
     $('open').hidden = true;
     return;
   }
@@ -84,6 +90,7 @@ async function show() {
   $('listen').replaceChildren(stream ? listenButton(stream, station.name) : appOnly());
 }
 
+translatePage();
 setUpActions();
 setUpGet();
 show();

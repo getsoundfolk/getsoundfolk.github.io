@@ -10,6 +10,7 @@ getting the app. The design is in the app's repository,
 | `/download/` | The packages of the latest release, for each system, and how to install them |
 | `/privacy/` | What the app sends, to whom, and how to turn it off |
 | `/contribute/` | Recipes, donation links, lists, code |
+| `/badge/`, `/badge/fr/` | The badge stations put on their website: find the station, copy the HTML |
 | `/s/#…` | A station shared from the app: listen in the page, Open in Soundfolk |
 | `/l/<id>/` | A list published in [soundfolk-stations](https://github.com/getsoundfolk/soundfolk-stations), with its stations written in (and a preview image for chat apps) |
 | `/l/#…` | A listener's own list, or a published list newer than the last build |

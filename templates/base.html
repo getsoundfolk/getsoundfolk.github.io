@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 <!-- Written by scripts/build.py from templates/base.html: edit those, not this file. -->
-<html lang="en">
+<html lang="$lang">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -22,6 +22,7 @@
     <meta property="og:image:alt" content="$og_title" />
     <meta name="twitter:card" content="summary_large_image" />
     $canonical
+    $alternates
     $robots
     <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/assets/site.css" />
@@ -29,7 +30,7 @@
     $data
   </head>
   <body$body_attrs>
-    <header class="top">
+    <header class="top" lang="en">
       <a class="brand" href="/"><img src="/assets/icon.svg" alt="" width="28" height="28" />Soundfolk</a>
       <nav class="nav" aria-label="Site">
         <a href="/#features">Features</a>
@@ -42,7 +43,7 @@
     <main>
 $main
     </main>
-    <footer class="foot">
+    <footer class="foot" lang="en">
       <p>
         Soundfolk is free software (<a href="https://github.com/getsoundfolk/soundfolk/blob/main/LICENSE">MPL-2.0</a>):
         <a href="https://github.com/getsoundfolk/soundfolk">source</a>,

@@ -12,8 +12,14 @@ const MAX_FROM = 40;
 const MAX_LIST_STATIONS = 40;
 const MAX_LIST_ID = 64;
 
-/** A link that cannot be read, with the reason in words for the visitor. */
-export class LinkError extends Error {}
+/** A link that cannot be read, with the reason in words for the visitor, and as the key of a
+ *  text in texts.js. */
+export class LinkError extends Error {
+  constructor(message, reason = 'incomplete') {
+    super(message);
+    this.reason = reason;
+  }
+}
 
 const invalid = (reason) => new LinkError(`This link is incomplete: ${reason}.`);
 const NEWER = 'This link was made by a newer Soundfolk.';
@@ -127,7 +133,7 @@ export function readFragment(kind, hash, pathId = null) {
   } else if (fragment) {
     all = pairs(fragment);
     for (const [key, value] of all) if (!fields.has(key)) fields.set(key, value);
-    if (fields.has('v') && fields.get('v') !== '1') throw new LinkError(NEWER);
+    if (fields.has('v') && fields.get('v') !== '1') throw new LinkError(NEWER, 'newer');
   }
   id ??= fields.get('id') ?? null;
 

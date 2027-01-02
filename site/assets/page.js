@@ -3,6 +3,7 @@
 // Open in Soundfolk, Copy link and Get Soundfolk. Texts from a link or from Radio-Browser are
 // only ever set as text, never as HTML.
 import { schemeLink } from './link.js';
+import { t } from './texts.js';
 
 /** Radio-Browser's mirrors, tried in order. They all serve CORS. */
 const MIRRORS = [
@@ -32,11 +33,9 @@ export function setText(node, text) {
   node.hidden = !text;
 }
 
-/** Catalog stations by UUID, in the order asked; the ones Radio-Browser no longer has are left
- *  out. Throws when no mirror answers. */
-export async function stationsByUuid(uuids) {
-  if (uuids.length === 0) return [];
-  const query = `/json/stations/byuuid?uuids=${uuids.map(encodeURIComponent).join(',')}`;
+/** Radio-Browser's answer to a query, from the first mirror that gives one. Throws when none
+ *  does. */
+async function askRadioBrowser(query) {
   let lastError;
   for (const mirror of MIRRORS) {
     try {
@@ -46,9 +45,7 @@ export async function stationsByUuid(uuids) {
         referrerPolicy: 'no-referrer',
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const found = await response.json();
-      const byId = new Map(found.map((s) => [String(s.stationuuid).toLowerCase(), s]));
-      return uuids.map((id) => byId.get(id.toLowerCase())).filter(Boolean);
+      return await response.json();
     } catch (error) {
       lastError = error;
     }
@@ -56,10 +53,36 @@ export async function stationsByUuid(uuids) {
   throw lastError;
 }
 
+/** Catalog stations by UUID, in the order asked; the ones Radio-Browser no longer has are left
+ *  out. Throws when no mirror answers. */
+export async function stationsByUuid(uuids) {
+  if (uuids.length === 0) return [];
+  const found = await askRadioBrowser(
+    `/json/stations/byuuid?uuids=${uuids.map(encodeURIComponent).join(',')}`,
+  );
+  const byId = new Map(found.map((s) => [String(s.stationuuid).toLowerCase(), s]));
+  return uuids.map((id) => byId.get(id.toLowerCase())).filter(Boolean);
+}
+
+/** Catalog stations with `name` in their name, the most played first. Throws when no mirror
+ *  answers. */
+export const stationsByName = (name, limit) =>
+  askRadioBrowser(
+    `/json/stations/search?${new URLSearchParams({ name, limit, order: 'clickcount', reverse: 'true' })}`,
+  );
+
+/** The station's country in the page's language; the catalog gives it in English. */
+function countryName(station) {
+  const lang = document.documentElement.lang;
+  if (lang === 'en' || !/^[A-Z]{2}$/.test(station.countrycode ?? '')) return station.country;
+  return new Intl.DisplayNames(lang, { type: 'region' }).of(station.countrycode);
+}
+
 /** What a station's line says under its name: country, codec and bitrate. */
 export function stationMeta(station) {
   const parts = [];
-  if (station.country) parts.push(station.country);
+  const country = countryName(station);
+  if (country) parts.push(country);
   const codec = station.codec && station.codec !== 'UNKNOWN' ? station.codec : '';
   // Some entries give bits per second: no stream has more than a few hundred kbps.
   const bitrate = station.bitrate > 2000 ? Math.round(station.bitrate / 1000) : station.bitrate;
@@ -88,7 +111,7 @@ audio.preload = 'none';
 let current = null;
 
 function label(button, playing) {
-  button.textContent = playing ? '■ Stop' : '▶ Listen';
+  button.textContent = playing ? t().stop : t().listen;
   button.setAttribute('aria-pressed', String(playing));
 }
 
@@ -112,7 +135,7 @@ audio.addEventListener('error', () => {
 /** A Listen button for a stream: one station plays at a time, and only after a click. */
 export function listenButton(stream, name) {
   const button = el('button', { class: 'button listen', type: 'button' });
-  button.title = `Listen to ${name}`;
+  button.title = t().listenTo(name);
   label(button, false);
   button.addEventListener('click', () => {
     if (current === button) return stop();
@@ -128,7 +151,7 @@ export function listenButton(stream, name) {
 }
 
 /** What shows in place of Listen for a stream the page cannot play. */
-export const appOnly = () => el('span', { class: 'muted' }, 'Plays in the Soundfolk app');
+export const appOnly = () => el('span', { class: 'muted' }, t().appOnly);
 
 // ── Open in Soundfolk, Copy link ────────────────────────────────────────────
 
@@ -157,9 +180,9 @@ export function setUpActions() {
   copy.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(location.href);
-      copy.textContent = '✓ Link copied';
+      copy.textContent = t().copied;
     } catch {
-      copy.textContent = 'Copy it from the address bar';
+      copy.textContent = t().copyByHand;
     }
   });
 }
@@ -178,22 +201,23 @@ function system() {
   return null;
 }
 
+/** The packages; what is a key of texts.js is read when shown. */
 const PACKAGE = {
   deb: {
     anchor: 'linux',
-    label: 'for Linux',
+    label: 'forLinux',
     file: '.deb',
-    install: 'Open the file to install it, or: ',
+    install: 'installDeb',
     command: (asset) => `sudo apt install ./${asset?.name ?? 'Soundfolk_*_amd64.deb'}`,
   },
   exe: {
     anchor: 'windows',
-    label: 'for Windows',
+    label: 'forWindows',
     file: 'installer',
-    install: 'Or from a terminal: ',
+    install: 'installExe',
     command: () => 'winget install Soundfolk.Soundfolk',
   },
-  dmg: { anchor: 'macos', label: 'for macOS', file: 'disk image', install: null },
+  dmg: { anchor: 'macos', label: 'forMacos', file: 'diskImage', install: null },
 };
 
 /** Fills Get Soundfolk for the visitor's system (§5.3): the section on every page, and the
@@ -212,59 +236,58 @@ export async function setUpGet() {
   }
   const asset = release?.[kind];
   const wanted = PACKAGE[kind];
+  const label = wanted && t()[wanted.label];
+  // `.deb` is the same in every language.
+  const file = wanted && (t()[wanted.file] ?? wanted.file);
 
   const primary = $('get-primary');
   const detail = $('get-detail');
   if (primary && wanted) {
-    primary.textContent = `Download ${wanted.label}`;
+    primary.textContent = t().downloadFor(label);
     if (asset) primary.href = asset.url;
-    if (detail && release)
-      detail.textContent = `Version ${release.version}, ${wanted.file}. Free software, under the MPL-2.0.`;
+    if (detail && release) detail.textContent = t().version(release.version, file);
   } else if (detail && kind === 'mobile') {
-    detail.textContent = 'Soundfolk runs on computers for now; apps for phones are to come.';
+    detail.textContent = t().phoneShort;
   }
 
   const box = $('get-body');
   if (!box) return;
   if (!wanted) {
     box.replaceChildren(
-      el(
-        'p',
-        {},
-        kind === 'mobile'
-          ? 'Soundfolk runs on Linux, Windows and macOS computers for now, with apps for phones to come.'
-          : 'Soundfolk runs on Linux, Windows and macOS.',
-      ),
-      el(
-        'p',
-        { class: 'muted' },
-        'Listen here in the meantime, or send the link to your computer.',
-      ),
-      el('p', {}, el('a', { href: '/download/' }, 'All downloads')),
+      el('p', {}, kind === 'mobile' ? t().phone : t().systems),
+      el('p', { class: 'muted' }, t().meantime),
+      el('p', {}, el('a', { href: '/download/' }, t().allDownloads)),
     );
     return;
   }
   box.replaceChildren(
-    el('p', {}, `Free software ${wanted.label}, without ads or tracking.`),
+    el('p', {}, t().free(label)),
     el(
       'div',
       { class: 'actions' },
       el(
         'a',
         { class: 'button primary', href: asset?.url ?? `/download/#${wanted.anchor}` },
-        release ? `Download Soundfolk ${release.version} (${wanted.file})` : `Download Soundfolk`,
+        release ? t().downloadVersion(release.version, file) : t().download,
       ),
     ),
     // Nothing rather than null, which replaceChildren() would write as text.
     ...(wanted.install
-      ? [el('p', { class: 'muted small' }, wanted.install, el('code', {}, wanted.command(asset)))]
+      ? [
+          el(
+            'p',
+            { class: 'muted small' },
+            t()[wanted.install],
+            el('code', {}, wanted.command(asset)),
+          ),
+        ]
       : []),
     el(
       'p',
       { class: 'muted small' },
-      el('a', { href: `/download/#${wanted.anchor}` }, 'Installing'),
+      el('a', { href: `/download/#${wanted.anchor}` }, t().installing),
       ' · ',
-      el('a', { href: '/download/' }, 'Other systems'),
+      el('a', { href: '/download/' }, t().otherSystems),
     ),
   );
 }
@@ -272,8 +295,8 @@ export async function setUpGet() {
 /** The sender and the track a link carries, as the app shows them. */
 export function noteText(link) {
   if (!link) return '';
-  if (link.from && link.track) return `${link.from} was listening to ${link.track}`;
-  if (link.from) return `Sent by ${link.from}`;
-  if (link.track) return `On air when the link was made: ${link.track}`;
+  if (link.from && link.track) return t().fromAndTrack(link.from, link.track);
+  if (link.from) return t().from(link.from);
+  if (link.track) return t().track(link.track);
   return '';
 }
