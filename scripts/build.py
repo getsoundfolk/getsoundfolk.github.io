@@ -349,11 +349,14 @@ RPM_CARD = Template("""\
           <div class="actions">
             <a class="button primary" href="$url">Download the .rpm</a>
           </div>
-          <p class="small">On Fedora, then on openSUSE:</p>
-          <pre><code>sudo dnf install ./$name
-sudo zypper install --allow-unsigned-rpm ./$name</code></pre>
+          <p class="small">Or from Soundfolk’s signed repository, on Fedora:</p>
+          <pre><code>sudo curl -fsSLo /etc/yum.repos.d/soundfolk.repo https://getsoundfolk.github.io/rpm/soundfolk.repo
+sudo dnf install soundfolk</code></pre>
+          <p class="small">On openSUSE:</p>
+          <pre><code>sudo zypper addrepo https://getsoundfolk.github.io/rpm/soundfolk.repo
+sudo zypper install soundfolk</code></pre>
           <p class="small muted">
-            It does not update itself yet: install the next version the same way.
+            Your system asks once whether to trust Soundfolk’s key.
           </p>
         </article>
 
@@ -368,7 +371,7 @@ def download_page(release: dict | None) -> str:
         values[f"{kind}_url"] = e(asset["url"])
         values[f"{kind}_name"] = e(asset["name"])
     rpm = release.get("rpm")
-    values["rpm_card"] = RPM_CARD.substitute(url=e(rpm["url"]), name=e(rpm["name"])) if rpm else ""
+    values["rpm_card"] = RPM_CARD.substitute(url=e(rpm["url"])) if rpm else ""
     version = release.get("version")
     values["version_line"] = f"Version {e(version)}." if version else ""
     return page(
