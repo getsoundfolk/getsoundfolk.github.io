@@ -53,7 +53,12 @@ LIST_ID = re.compile(r"^[a-z0-9-]{1,64}$")
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 TAGLINE = "Web radios from around the world, in a free app for Linux, Windows and macOS."
 # The published lists whose title and description are not in English: lists.json does not say.
-LIST_LANGS = {"fera-radios": "fr", "fr-community-radios": "fr", "radio-france": "fr"}
+LIST_LANGS = {
+    "cbad-radios": "fr",
+    "fera-radios": "fr",
+    "fr-community-radios": "fr",
+    "radio-france": "fr",
+}
 # The packages of a release, by the end of their file name.
 PACKAGES = {
     "deb": "_amd64.deb",
@@ -67,9 +72,8 @@ e = html.escape
 
 
 def lang_attr(list_id: str | None) -> str:
-    """The `lang` attribute of a list's own texts, when they are not in the page's language."""
-    lang = LIST_LANGS.get(list_id or "")
-    return f' lang="{lang}"' if lang else ""
+    """The `lang` attribute of a list's own texts: the page may turn to another language."""
+    return f' lang="{LIST_LANGS.get(list_id, "en")}"' if list_id else ""
 
 
 # ── Network ──────────────────────────────────────────────────────────────────
@@ -129,16 +133,18 @@ def latest_release() -> dict | None:
 
 
 def station_meta(station: dict) -> str:
+    """A station's country, codec and bitrate, as HTML: list.js translates the country."""
     parts = []
     if station.get("country"):
-        parts.append(station["country"])
+        code = e(str(station.get("countrycode") or ""))
+        parts.append(f'<span data-country="{code}">{e(station["country"])}</span>')
     codec = station.get("codec") or ""
     codec = "" if codec == "UNKNOWN" else codec
     bitrate = station.get("bitrate") or 0
     # Some entries give bits per second: no stream has more than a few hundred kbps.
     bitrate = round(bitrate / 1000) if bitrate > 2000 else bitrate
     if codec:
-        parts.append(f"{codec} {bitrate} kbps" if bitrate > 0 else codec)
+        parts.append(e(f"{codec} {bitrate} kbps" if bitrate > 0 else codec))
     return " · ".join(parts)
 
 
@@ -451,6 +457,7 @@ def list_main(
     meta_html: str,
     rows: str,
     missing: str,
+    missing_count: int = 0,
     lang: str = "",
 ) -> str:
     def shown(text: str) -> str:
@@ -458,7 +465,7 @@ def list_main(
 
     return f"""\
       <section class="card" aria-labelledby="title">
-        <p class="kicker" id="kicker">{e(kicker)}</p>
+        <p class="kicker" id="kicker" data-t="list">{e(kicker)}</p>
         <h1 id="title"{lang}>{e(title)}</h1>
         <p class="description" id="description"{lang}{shown(description)}>{e(description)}</p>
         <p class="meta" id="meta"{shown(meta_html)}>{meta_html}</p>
@@ -467,7 +474,7 @@ def list_main(
         <ol class="stations" id="stations">
 {rows}
         </ol>
-        <p class="meta small" id="missing"{shown(missing)}>{e(missing)}</p>
+        <p class="meta small" id="missing" data-count="{missing_count or ''}"{shown(missing)}>{e(missing)}</p>
       </section>
 {GET}"""
 
@@ -495,7 +502,7 @@ def curators_html(curators: list[str]) -> str:
         f'<a href="https://github.com/{e(urllib.parse.quote(c))}" rel="noopener">@{e(c)}</a>'
         for c in curators
     )
-    return "by " + ", ".join(links) if curators else ""
+    return '<span data-t="by">by</span> ' + ", ".join(links) if curators else ""
 
 
 def published_list_page(lst: dict, stations: dict[str, dict]) -> str:
@@ -510,8 +517,8 @@ def published_list_page(lst: dict, stations: dict[str, dict]) -> str:
         name = str(station.get("name") or "").strip() or "Unnamed station"
         sub = station_meta(station)
         attrs = f' data-stream="{e(stream)}"' if stream else ""
-        tail = "" if stream else '<span class="muted">Plays in the Soundfolk app</span>'
-        sub_html = f'<span class="sub">{e(sub)}</span>' if sub else ""
+        tail = "" if stream else '<span class="muted" data-t="appOnly">Plays in the Soundfolk app</span>'
+        sub_html = f'<span class="sub">{sub}</span>' if sub else ""
         rows.append(
             f'          <li{attrs}><span class="name">{e(name)}</span>{sub_html}{tail}</li>'
         )
@@ -531,6 +538,7 @@ def published_list_page(lst: dict, stations: dict[str, dict]) -> str:
         meta_html=curators_html(lst.get("curators", [])),
         rows="\n".join(rows),
         missing=missing_text,
+        missing_count=missing,
         lang=lang_attr(lst["id"]),
     )
     return page(

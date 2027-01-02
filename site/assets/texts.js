@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The texts the pages' scripts write, in each language. A page takes those of its `lang`; the
-// station page (/s/) first sets it to the browser's (soundfolk docs/16-sharing.md §5.1). The
-// other pages are in English until they are translated.
+// station and list pages (/s/, /l/) first set it to the browser's (soundfolk docs/16-sharing.md
+// §5.1). The other pages are in English until they are translated.
 
 export const TEXTS = {
   en: {
@@ -20,6 +20,21 @@ export const TEXTS = {
     fromAndTrack: (from, track) => `${from} was listening to ${track}`,
     from: (from) => `Sent by ${from}`,
     track: (track) => `On air when the link was made: ${track}`,
+    // The list pages.
+    listPageTitle: 'A list on Soundfolk',
+    list: 'List',
+    personalList: 'A listener’s list',
+    unnamedList: 'A Soundfolk list',
+    by: 'by',
+    stations: (n) => `${n} ${n === 1 ? 'station' : 'stations'}`,
+    missing: (n) =>
+      n === 1
+        ? 'One of its stations is no longer in the catalog.'
+        : `${n} of its stations are no longer in the catalog.`,
+    byHand: (domain) => `${domain} · added by hand`,
+    listsDown: 'The lists cannot be read right now.',
+    listNotFound: 'List not found',
+    listGone: 'This list is not published: it was removed, or it is not merged yet.',
     // The buttons.
     listen: '▶ Listen',
     stop: '■ Stop',
@@ -69,6 +84,21 @@ export const TEXTS = {
     fromAndTrack: (from, track) => `${from} écoutait ${track}`,
     from: (from) => `Envoyé par ${from}`,
     track: (track) => `À l’antenne quand le lien a été créé\u00a0: ${track}`,
+    listPageTitle: 'Une liste sur Soundfolk',
+    list: 'Liste',
+    personalList: 'La liste d’un auditeur',
+    unnamedList: 'Une liste sur Soundfolk',
+    by: 'par',
+    stations: (n) => `${n} ${n === 1 ? 'radio' : 'radios'}`,
+    missing: (n) =>
+      n === 1
+        ? 'Une de ses radios n’est plus dans le catalogue.'
+        : `${n} de ses radios ne sont plus dans le catalogue.`,
+    byHand: (domain) => `${domain} · ajoutée à la main`,
+    listsDown: 'Les listes ne peuvent pas être lues pour le moment.',
+    listNotFound: 'Liste introuvable',
+    listGone:
+      'Cette liste n’est pas publiée\u00a0: elle a été retirée, ou n’est pas encore validée.',
     listen: '▶ Écouter',
     stop: '■ Arrêter',
     listenTo: (name) => `Écouter ${name}`,

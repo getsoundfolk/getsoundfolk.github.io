@@ -31,7 +31,7 @@ test('every text a page asks for exists', () => {
   const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
   const asked = [
     ...read('scripts/build.py').matchAll(/data-t="(\w+)"/g),
-    ...['page', 'station'].flatMap((f) => [
+    ...['page', 'station', 'list'].flatMap((f) => [
       ...read(`site/assets/${f}.js`).matchAll(/\bt\(\)\.(\w+)/g),
     ]),
   ].map((m) => m[1]);
@@ -50,4 +50,16 @@ test('a link that cannot be read says why, to be told in any language', () => {
   };
   assert.equal(reason('#nope'), 'incomplete');
   assert.equal(reason('#v=2&id=x'), 'newer');
+});
+
+test('how many stations, in words', () => {
+  const { en, fr } = TEXTS;
+  assert.equal(en.stations(1), '1 station');
+  assert.equal(en.stations(2), '2 stations');
+  assert.equal(fr.stations(1), '1 radio');
+  assert.equal(fr.stations(2), '2 radios');
+  assert.equal(en.missing(1), 'One of its stations is no longer in the catalog.');
+  assert.equal(en.missing(3), '3 of its stations are no longer in the catalog.');
+  assert.equal(fr.missing(1), 'Une de ses radios n’est plus dans le catalogue.');
+  assert.equal(fr.missing(3), '3 de ses radios ne sont plus dans le catalogue.');
 });
