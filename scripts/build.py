@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Builds the site into a folder (soundfolk docs/16-sharing.md §5).
 
-* The pages: home, /download/, /privacy/, /contribute/, /s/ (a station), /l/ (a list read from
+* The pages: home, /download/, /privacy/, /contribute/, /badge/, /s/ (a station), /l/ (a list read from
   the link), 404. The presentation pages are written from templates/pages/.
 * A page per list published in soundfolk-stations, /l/<id>/, with its stations' names and streams
   from Radio-Browser written in, so that it shows without a request and previews well in chat
@@ -182,19 +182,19 @@ BASE = Template((ROOT / "templates" / "base.html").read_text(encoding="utf-8"))
 
 ACTIONS = """\
         <div class="actions">
-          {listen}<a class="button primary" id="open" href="/">Open in Soundfolk</a>
-          <button class="button copy" id="copy" type="button">Copy link</button>
+          {listen}<a class="button primary" id="open" href="/" data-t="open">Open in Soundfolk</a>
+          <button class="button copy" id="copy" type="button" data-t="copy">Copy link</button>
         </div>
-        <p class="hint" id="hint" hidden>
+        <p class="hint" id="hint" data-t="hint" hidden>
           Nothing happened? Get Soundfolk below, or paste the link in its search.
         </p>"""
 
 GET = f"""\
       <section class="card get" aria-labelledby="get-title">
-        <h2 id="get-title">Get Soundfolk</h2>
+        <h2 id="get-title" data-t="get">Get Soundfolk</h2>
         <div id="get-body">
-          <p>{e(TAGLINE)}</p>
-          <p><a href="{RELEASES}">Download Soundfolk</a></p>
+          <p data-t="tagline">{e(TAGLINE)}</p>
+          <p><a href="{RELEASES}" data-t="download">Download Soundfolk</a></p>
         </div>
       </section>"""
 
@@ -212,9 +212,11 @@ def page(
     wide: bool = False,
     indexed: bool = True,
     data: dict | None = None,
+    lang: str = "en",
+    alternates: dict[str, str] | None = None,
 ) -> str:
     """`indexed`: False asks search engines to leave the page out. `data`: the page's structured
-    data (JSON-LD)."""
+    data (JSON-LD). `alternates`: the page's address in each of its languages."""
     if wide:
         body_attrs += ' class="wide"'
     return BASE.substitute(
@@ -223,6 +225,11 @@ def page(
         description=e(description),
         og_image=e(og_image),
         canonical=f'<link rel="canonical" href="{e(canonical)}" />' if canonical else "",
+        lang=lang,
+        alternates="\n    ".join(
+            f'<link rel="alternate" hreflang="{code}" href="{e(url)}" />'
+            for code, url in (alternates or {}).items()
+        ),
         robots="" if indexed else '<meta name="robots" content="noindex" />',
         data=structured_data(data) if data else "",
         script=f'<script type="module" src="/assets/{script}"></script>' if script else "",
@@ -391,11 +398,37 @@ def contribute_page() -> str:
     )
 
 
+def badge_page(lang: str) -> str:
+    """The badge stations put on their website (soundfolk docs/16-sharing.md §7.1)."""
+    addresses = {"en": f"{SITE}/badge/", "fr": f"{SITE}/badge/fr/"}
+    title, description = {
+        "en": (
+            "Listen with Soundfolk: a badge for your station’s website",
+            "Find your station, pick a badge and copy the HTML. Free, no account, no script.",
+        ),
+        "fr": (
+            "Écouter avec Soundfolk : un badge pour le site de votre radio",
+            "Trouvez votre radio, choisissez un badge et copiez le HTML. Gratuit, sans compte "
+            "ni script.",
+        ),
+    }[lang]
+    return page(
+        title=title,
+        main=from_template("badge" if lang == "en" else f"badge-{lang}"),
+        script="badge-page.js",
+        description=description,
+        canonical=addresses[lang],
+        wide=True,
+        lang=lang,
+        alternates=addresses,
+    )
+
+
 def station_page() -> str:
     main = f"""\
       <section class="card" aria-labelledby="title">
-        <p class="kicker" id="kicker">Station</p>
-        <h1 id="title">Loading…</h1>
+        <p class="kicker" id="kicker" data-t="station">Station</p>
+        <h1 id="title" data-t="loading">Loading…</h1>
         <p class="meta" id="meta" hidden></p>
         <p class="note" id="note" hidden></p>
 {ACTIONS.format(listen='<span id="listen"></span>')}
@@ -652,7 +685,8 @@ def write(out: Path, relative: str, text: str) -> None:
 
 def sitemap(lists: list[dict]) -> str:
     """The pages to index. No dates: every daily build writes them all again."""
-    paths = ["", "download/", "privacy/", "contribute/", *(f"l/{lst['id']}/" for lst in lists)]
+    pages = ["", "download/", "privacy/", "contribute/", "badge/", "badge/fr/"]
+    paths = [*pages, *(f"l/{lst['id']}/" for lst in lists)]
     urls = "".join(f"  <url><loc>{e(f'{SITE}/{path}')}</loc></url>\n" for path in paths)
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -730,6 +764,8 @@ def main() -> None:
     write(out, "download/index.html", download_page(release))
     write(out, "privacy/index.html", privacy_page())
     write(out, "contribute/index.html", contribute_page())
+    write(out, "badge/index.html", badge_page("en"))
+    write(out, "badge/fr/index.html", badge_page("fr"))
     write(out, "s/index.html", station_page())
     write(out, "l/index.html", list_link_page())
     write(out, "404.html", not_found_page())
