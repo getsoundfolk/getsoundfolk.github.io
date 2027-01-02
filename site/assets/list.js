@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 // /l/: a list shared from Soundfolk (soundfolk docs/16-sharing.md §5.1, §5.4).
 // * A published list's own page, /l/<id>/, is written by the site's build with its stations: this
-//   script only adds the Listen buttons and the sender's note.
+//   script only adds the Listen buttons and the sender's note, and translates it.
 // * /l/#<id>, where 404.html sends a list published since the last build: read from lists.json.
 // * /l/#n=…&s=…&p=…, a listener's own list: catalog stations from Radio-Browser, the ones added by
 //   hand with the name the link gives (they play in the app only, §6.4).
-import { LinkError, readFragment } from './link.js';
+import { readFragment } from './link.js';
 import {
   $,
   appOnly,
+  countryName,
   el,
+  linkProblem,
   listenButton,
   noteText,
   playableStream,
@@ -20,6 +22,7 @@ import {
   stop,
   stationsByUuid,
 } from './page.js';
+import { t, translatePage } from './texts.js';
 
 const LISTS = '/soundfolk-stations/v1/lists.json';
 
@@ -42,11 +45,11 @@ function row(name, sub, stream) {
   );
 }
 
-/** "by @a, @b", each login a link to its GitHub profile. */
+/** "by @a, @b" in the page's language, each login a link to its GitHub profile. */
 function showCurators(curators) {
   const meta = $('meta');
   const parts = (curators ?? []).flatMap((c, i) => [
-    i ? ', ' : 'by ',
+    i ? ', ' : `${t().by} `,
     el('a', { href: `https://github.com/${encodeURIComponent(c)}`, rel: 'noopener' }, `@${c}`),
   ]);
   meta.replaceChildren(...parts);
@@ -54,7 +57,7 @@ function showCurators(curators) {
 }
 
 function failed(title, text) {
-  $('kicker').textContent = 'Soundfolk link';
+  $('kicker').textContent = t().link;
   $('title').textContent = title;
   setText($('meta'), text);
   $('stations').replaceChildren();
@@ -66,47 +69,39 @@ async function catalogRows(uuids) {
   return { rows, missing: uuids.length - found.length };
 }
 
-function missingText(missing) {
-  if (missing <= 0) return '';
-  return missing === 1
-    ? 'One of its stations is no longer in the catalog.'
-    : `${missing} of its stations are no longer in the catalog.`;
-}
+const missingText = (missing) => (missing > 0 ? t().missing(missing) : '');
 
 async function showPersonal(item) {
-  $('kicker').textContent = 'A listener’s list';
+  $('kicker').textContent = t().personalList;
   $('title').textContent = item.title;
   document.title = `${item.title} · Soundfolk`;
   const count = item.stations.length + item.personal.length;
-  setText($('meta'), `${count} ${count === 1 ? 'station' : 'stations'}`);
-  const personal = item.personal.map((p) => row(p.name, `${domain(p.url)} · added by hand`, null));
+  setText($('meta'), t().stations(count));
+  const personal = item.personal.map((p) => row(p.name, t().byHand(domain(p.url)), null));
   try {
     const { rows, missing } = await catalogRows(item.stations);
     $('stations').replaceChildren(...rows, ...personal);
     setText($('missing'), missingText(missing));
   } catch {
     $('stations').replaceChildren(...personal);
-    setText($('missing'), 'Radio-Browser, the catalog of stations, does not answer right now.');
+    setText($('missing'), t().down);
   }
 }
 
 async function showPublished(id) {
-  $('kicker').textContent = 'List';
-  $('title').textContent = 'Loading…';
+  $('kicker').textContent = t().list;
+  $('title').textContent = t().loading;
   let list;
   try {
     const response = await fetch(LISTS, { signal: AbortSignal.timeout(8000) });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     list = (await response.json()).lists.find((l) => l.id === id);
   } catch {
-    return failed('A Soundfolk list', 'The lists cannot be read right now.');
+    return failed(t().unnamedList, t().listsDown);
   }
   if (!list) {
     $('open').hidden = true;
-    return failed(
-      'List not found',
-      'This list is not published: it was removed, or it is not merged yet.',
-    );
+    return failed(t().listNotFound, t().listGone);
   }
   $('title').textContent = list.title;
   document.title = `${list.title} · Soundfolk`;
@@ -117,7 +112,7 @@ async function showPublished(id) {
     $('stations').replaceChildren(...rows);
     setText($('missing'), missingText(missing));
   } catch {
-    setText($('missing'), 'Radio-Browser, the catalog of stations, does not answer right now.');
+    setText($('missing'), t().down);
   }
 }
 
@@ -128,7 +123,7 @@ async function show() {
   $('open').hidden = false;
   $('hint').hidden = true;
   if (!built) {
-    document.title = 'A list on Soundfolk';
+    document.title = t().listPageTitle;
     setText($('description'), '');
     setText($('meta'), '');
     setText($('missing'), '');
@@ -142,14 +137,14 @@ async function show() {
     if (built) link = null;
     else {
       $('open').hidden = true;
-      return failed(error instanceof LinkError ? error.message : 'This link cannot be read.', '');
+      return failed(linkProblem(error), '');
     }
   }
   setText($('note'), noteText(link));
   if (built) return;
   if (!link) {
     $('open').hidden = true;
-    return failed('This link is incomplete.', '');
+    return failed(t().incomplete, '');
   }
   if (link.item.kind === 'personal_list') return showPersonal(link.item);
   return showPublished(link.item.id);
@@ -165,6 +160,20 @@ function wireBuiltRows() {
   }
 }
 
+/** What the build wrote in English on a list's own page and is more than a text of texts.js. */
+function translateBuiltRows() {
+  for (const node of document.querySelectorAll('[data-country]')) {
+    node.textContent = countryName({
+      country: node.textContent,
+      countrycode: node.dataset.country,
+    });
+  }
+  const missing = $('missing');
+  if (missing.dataset.count) missing.textContent = missingText(Number(missing.dataset.count));
+}
+
+translatePage();
+translateBuiltRows();
 setUpActions();
 setUpGet();
 wireBuiltRows();

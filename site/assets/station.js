@@ -2,10 +2,11 @@
 // /s/: a station shared from Soundfolk (soundfolk docs/16-sharing.md §5.1). A catalog station's
 // name comes from Radio-Browser and it can be played here; a station added by hand shows the name
 // the link gives and plays in the app only (§6.4).
-import { LinkError, readFragment } from './link.js';
+import { readFragment } from './link.js';
 import {
   $,
   appOnly,
+  linkProblem,
   listenButton,
   noteText,
   playableStream,
@@ -24,12 +25,6 @@ function domain(url) {
   } catch {
     return url;
   }
-}
-
-/** Why the link cannot be read: in detail in English, in one line in the other languages. */
-function linkProblem(error) {
-  if (!(error instanceof LinkError)) return t().incomplete;
-  return document.documentElement.lang === 'en' ? error.message : t()[error.reason];
 }
 
 async function show() {

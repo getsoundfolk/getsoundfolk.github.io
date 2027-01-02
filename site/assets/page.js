@@ -2,7 +2,7 @@
 // What every page shares (soundfolk docs/16-sharing.md §5): Radio-Browser, listening in the page,
 // Open in Soundfolk, Copy link and Get Soundfolk. Texts from a link or from Radio-Browser are
 // only ever set as text, never as HTML.
-import { schemeLink } from './link.js';
+import { LinkError, schemeLink } from './link.js';
 import { t } from './texts.js';
 
 /** Radio-Browser's mirrors, tried in order. They all serve CORS. */
@@ -72,7 +72,7 @@ export const stationsByName = (name, limit) =>
   );
 
 /** The station's country in the page's language; the catalog gives it in English. */
-function countryName(station) {
+export function countryName(station) {
   const lang = document.documentElement.lang;
   if (lang === 'en' || !/^[A-Z]{2}$/.test(station.countrycode ?? '')) return station.country;
   return new Intl.DisplayNames(lang, { type: 'region' }).of(station.countrycode);
@@ -290,6 +290,12 @@ export async function setUpGet() {
       el('a', { href: '/download/' }, t().otherSystems),
     ),
   );
+}
+
+/** Why the link cannot be read: in detail in English, in one line in the other languages. */
+export function linkProblem(error) {
+  if (!(error instanceof LinkError)) return t().incomplete;
+  return document.documentElement.lang === 'en' ? error.message : t()[error.reason];
 }
 
 /** The sender and the track a link carries, as the app shows them. */

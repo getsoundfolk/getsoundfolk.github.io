@@ -290,6 +290,10 @@ h2 {
   padding: 0 0.75rem;
 }
 
+.stations .button.listen {
+  min-width: 7rem;
+}
+
 .stations .muted {
   font-size: 0.8125rem;
   text-align: right;
